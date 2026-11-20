@@ -103,6 +103,33 @@
 		#size-cells = <0>;
 	};
 
+	panel_bias: regulator-panel-bias {
+		compatible = "regulator-fixed";
+
+		enable-active-high;
+		gpio = <&tlmm 134 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&panel_bias_en_default>;
+		pinctrl-names = "default";
+		regulator-boot-on;
+		regulator-name = "panel_bias";
+		startup-delay-us = <3000>;
+		vin-supply = <&panel_vddr>;
+	};
+
+	panel_vddr: regulator-panel-vddr {
+		compatible = "regulator-fixed";
+
+		enable-active-high;
+		gpio = <&tlmm 35 GPIO_ACTIVE_HIGH>;
+		pinctrl-0 = <&panel_vddr_en_default>;
+		pinctrl-names = "default";
+		regulator-boot-on;
+		regulator-max-microvolt = <1500000>;
+		regulator-min-microvolt = <1500000>;
+		regulator-name = "panel_vddr";
+		startup-delay-us = <1500>;
+	};
+
 	reserved-memory {
 		tzapp_mem: tzapp-region@82800000 {
 			reg = <0x0 0x82800000 0x0 0x2800000>;
@@ -176,6 +203,10 @@
 	status = "okay";
 };
 
+&i2c_2 {
+	status = "okay";
+};
+
 &i2c_gpio_2 {
 	expander: gpio@20 {
 		compatible = "nxp,pcal6416";
@@ -209,7 +240,7 @@
 	status = "okay";
 
 	panel@0 {
-		compatible = "";
+		compatible = "samsung,gta2xl-hx8279-tv101wum";
 		reg = <0>;
 
 		pinctrl-0 = <&panel_active>;
@@ -217,6 +248,9 @@
 		pinctrl-names = "default", "sleep";
 
 		reset-gpios = <&tlmm 50 GPIO_ACTIVE_LOW>;
+
+		vsn-supply = <&panel_bias>;
+		vsp-supply = <&panel_bias>;
 
 		port {
 			panel_in: endpoint {
@@ -365,17 +399,31 @@
 		output-high;
 	};
 
+	panel_bias_en_default: panel-bias-en-default-state {
+		pins = "gpio134";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
 	panel_active: panel-default-state {
-		pins = "gpio50", "gpio35";
+		pins = "gpio50";
 		function = "gpio";
 		drive-strength = <8>;
 		bias-disable;
 	};
 
 	panel_sleep: panel-sleep-state {
-		pins = "gpio50", "gpio35";
+		pins = "gpio50";
 		function = "gpio";
 		drive-strength = <2>;
+		bias-disable;
+	};
+
+	panel_vddr_en_default: panel-vddr-en-default-state {
+		pins = "gpio35";
+		function = "gpio";
+		drive-strength = <8>;
 		bias-disable;
 	};
 };

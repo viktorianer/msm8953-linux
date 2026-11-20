@@ -656,10 +656,22 @@ static const struct s6sy761_chip_data fts1ba90a_chip = {
 	.devid_offset	= 2,
 };
 
+static const struct s6sy761_chip_data fts1ba90a_gta2xl_chip = {
+	.boot		= fts1ba90a_boot,
+	.set_sense	= fts1ba90a_set_sense,
+	.touch_function	= S6SY761_MASK_TOUCH | S6SY761_MASK_PALM |
+			  S6SY761_MASK_WET,
+	.event_size	= S6SY761_EVENT_SIZE,
+	.devid_cmd	= FTS1BA90A_DEVICE_ID,
+	.devid_size	= FTS1BA90A_DEVID_SIZE,
+	.devid_offset	= 2,
+};
+
 #ifdef CONFIG_OF
 static const struct of_device_id s6sy761_of_match[] = {
 	{ .compatible = "samsung,s6sy761", .data = &s6sy761_chip },
 	{ .compatible = "st,fts1ba90a", .data = &fts1ba90a_chip },
+	{ .compatible = "st,fts1ba90a-gta2xl", .data = &fts1ba90a_gta2xl_chip },
 	{ },
 };
 MODULE_DEVICE_TABLE(of, s6sy761_of_match);
@@ -668,6 +680,7 @@ MODULE_DEVICE_TABLE(of, s6sy761_of_match);
 static const struct i2c_device_id s6sy761_id[] = {
 	{ .name = "s6sy761", .driver_data = (kernel_ulong_t)&s6sy761_chip },
 	{ .name = "fts1ba90a", .driver_data = (kernel_ulong_t)&fts1ba90a_chip },
+	{ .name = "fts1ba90a-gta2xl", .driver_data = (kernel_ulong_t)&fts1ba90a_gta2xl_chip },
 	{ }
 };
 MODULE_DEVICE_TABLE(i2c, s6sy761_id);

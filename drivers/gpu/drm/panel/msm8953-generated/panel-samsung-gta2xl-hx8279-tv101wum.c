@@ -414,42 +414,21 @@ static const struct drm_panel_funcs hx8279_tv101wum_wuxga_panel_funcs = {
 static int hx8279_tv101wum_wuxga_bl_update_status(struct backlight_device *bl)
 {
 	struct mipi_dsi_device *dsi = bl_get_data(bl);
-	u16 brightness = backlight_get_brightness(bl);
-	int ret;
+	struct mipi_dsi_multi_context dsi_ctx = { .dsi = dsi };
+	u8 level = backlight_get_brightness(bl);
 
 	dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
 
-	ret = mipi_dsi_dcs_set_display_brightness_large(dsi, brightness);
-	if (ret < 0)
-		return ret;
+	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, 0xb0, 0x04);
+	mipi_dsi_dcs_write_var_seq_multi(&dsi_ctx, 0xb8, level);
 
 	dsi->mode_flags |= MIPI_DSI_MODE_LPM;
 
-	return 0;
-}
-
-// TODO: Check if /sys/class/backlight/.../actual_brightness actually returns
-// correct values. If not, remove this function.
-static int hx8279_tv101wum_wuxga_bl_get_brightness(struct backlight_device *bl)
-{
-	struct mipi_dsi_device *dsi = bl_get_data(bl);
-	u16 brightness;
-	int ret;
-
-	dsi->mode_flags &= ~MIPI_DSI_MODE_LPM;
-
-	ret = mipi_dsi_dcs_get_display_brightness_large(dsi, &brightness);
-	if (ret < 0)
-		return ret;
-
-	dsi->mode_flags |= MIPI_DSI_MODE_LPM;
-
-	return brightness;
+	return dsi_ctx.accum_err;
 }
 
 static const struct backlight_ops hx8279_tv101wum_wuxga_bl_ops = {
 	.update_status = hx8279_tv101wum_wuxga_bl_update_status,
-	.get_brightness = hx8279_tv101wum_wuxga_bl_get_brightness,
 };
 
 static struct backlight_device *
@@ -458,8 +437,8 @@ hx8279_tv101wum_wuxga_create_backlight(struct mipi_dsi_device *dsi)
 	struct device *dev = &dsi->dev;
 	const struct backlight_properties props = {
 		.type = BACKLIGHT_RAW,
-		.brightness = 256,
-		.max_brightness = 256,
+		.brightness = 52,
+		.max_brightness = 245,
 	};
 
 	return devm_backlight_device_register(dev, dev_name(dev), dev, dsi,

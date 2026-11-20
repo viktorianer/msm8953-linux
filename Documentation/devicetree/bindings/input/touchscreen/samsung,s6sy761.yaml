@@ -17,6 +17,7 @@ properties:
     enum:
       - samsung,s6sy761
       - st,fts1ba90a
+      - st,fts1ba90a-gta2xl
 
   reg:
     maxItems: 1

@@ -156,15 +156,26 @@
 		regulator-name = "sensors_vdd";
 	};
 
-	ts_avdd: vreg-ts-avdd {
+	tsp_avdd: vreg-tsp-avdd {
 		compatible = "regulator-fixed";
 
 		enable-active-high;
 		gpio = <&tlmm 139 GPIO_ACTIVE_HIGH>;
-		regulator-boot-on;
 		regulator-max-microvolt = <3300000>;
 		regulator-min-microvolt = <3300000>;
-		regulator-name = "ts_avdd";
+		regulator-name = "tsp_avdd";
+		startup-delay-us = <1000>;
+	};
+
+	tsp_dvdd: vreg-tsp-dvdd {
+		compatible = "regulator-fixed";
+
+		enable-active-high;
+		gpio = <&tlmm 140 GPIO_ACTIVE_HIGH>;
+		regulator-max-microvolt = <1800000>;
+		regulator-min-microvolt = <1800000>;
+		regulator-name = "tsp_dvdd";
+		startup-delay-us = <5000>;
 	};
 };
 
@@ -174,6 +185,28 @@
 	vdda-phy-dpdm-supply = <&pm8953_l13>;
 
 	status = "okay";
+};
+
+&i2c_1 {
+	clock-frequency = <400000>;
+
+	status = "okay";
+
+	touchscreen@49 {
+		compatible = "st,fts1ba90a-gta2xl";
+		reg = <0x49>;
+
+		interrupts-extended = <&tlmm 59 IRQ_TYPE_LEVEL_LOW>;
+
+		pinctrl-0 = <&tsp_int_default>;
+		pinctrl-names = "default";
+
+		avdd-supply = <&tsp_avdd>;
+		vdd-supply = <&tsp_dvdd>;
+
+		touchscreen-size-x = <1200>;
+		touchscreen-size-y = <1920>;
+	};
 };
 
 &i2c_gpio_2 {
@@ -374,6 +407,13 @@
 
 	panel_sleep: panel-sleep-state {
 		pins = "gpio50", "gpio35";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	tsp_int_default: tsp-int-default-state {
+		pins = "gpio59";
 		function = "gpio";
 		drive-strength = <2>;
 		bias-disable;

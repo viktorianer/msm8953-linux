@@ -103,6 +103,32 @@
 		#size-cells = <0>;
 	};
 
+	i2c_gpio_6: i2c-gpio6 {
+		compatible = "i2c-gpio";
+		sda-gpios = <&tlmm 18 (GPIO_ACTIVE_HIGH|GPIO_OPEN_DRAIN)>;
+		scl-gpios = <&tlmm 19 (GPIO_ACTIVE_HIGH|GPIO_OPEN_DRAIN)>;
+		i2c-gpio,delay-us = <2>;
+
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		imu@6b {
+			compatible = "st,lsm6dsl";
+			reg = <0x6b>;
+
+			interrupts-extended = <&tlmm 42 IRQ_TYPE_EDGE_RISING>;
+
+			pinctrl-0 = <&imu_int_default>;
+			pinctrl-names = "default";
+
+			mount-matrix = "0", "-1", "0",
+				       "-1", "0", "0",
+				       "0", "0", "-1";
+
+			st,drdy-int-pin = <1>;
+		};
+	};
+
 	panel_bias: regulator-panel-bias {
 		compatible = "regulator-fixed";
 
@@ -430,6 +456,13 @@
 		drive-strength = <2>;
 		bias-disable;
 		output-high;
+	};
+
+	imu_int_default: imu-int-default-state {
+		pins = "gpio42";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
 	};
 
 	panel_bias_en_default: panel-bias-en-default-state {

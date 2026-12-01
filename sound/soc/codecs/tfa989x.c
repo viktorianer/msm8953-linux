@@ -40,12 +40,15 @@
 #define TFA989X_I2S_SEL_REG		0x0a
 #define TFA989X_I2S_SEL_REG_SPKR_MSK	GENMASK(10, 9)	/* speaker impedance */
 #define TFA989X_I2S_SEL_REG_DCFG_MSK	GENMASK(14, 11)	/* DCDC compensation */
+#define TFA989X_TDM_CONFIG_REG4		0x14
 #define TFA989X_HIDE_UNHIDE_KEY	0x40
 #define TFA989X_PWM_CONTROL		0x41
 #define TFA989X_CURRENTSENSE1		0x46
 #define TFA989X_CURRENTSENSE2		0x47
 #define TFA989X_CURRENTSENSE3		0x48
 #define TFA989X_CURRENTSENSE4		0x49
+#define TFA9890_PLL_REG			0x59
+#define TFA989X_MAX_REGISTER		0x88
 
 #define TFA9890_REVISION		0x80
 #define TFA9895_REVISION		0x12
@@ -68,6 +71,13 @@ static bool tfa989x_writeable_reg(struct device *dev, unsigned int reg)
 	return reg > TFA989X_REVISIONNUMBER;
 }
 
+static bool tfa989x_readable_reg(struct device *dev, unsigned int reg)
+{
+	return reg <= TFA989X_TDM_CONFIG_REG4 ||
+	       reg == TFA989X_CURRENTSENSE4 ||
+	       reg == TFA9890_PLL_REG;
+}
+
 static bool tfa989x_volatile_reg(struct device *dev, unsigned int reg)
 {
 	return reg < TFA989X_REVISIONNUMBER;
@@ -76,7 +86,9 @@ static bool tfa989x_volatile_reg(struct device *dev, unsigned int reg)
 static const struct regmap_config tfa989x_regmap = {
 	.reg_bits = 8,
 	.val_bits = 16,
+	.max_register = TFA989X_MAX_REGISTER,
 
+	.readable_reg	= tfa989x_readable_reg,
 	.writeable_reg	= tfa989x_writeable_reg,
 	.volatile_reg	= tfa989x_volatile_reg,
 	.cache_type	= REGCACHE_RBTREE,
@@ -200,7 +212,7 @@ static int tfa9890_init(struct regmap *regmap)
 		return ret;
 
 	/* update PLL registers */
-	ret = regmap_set_bits(regmap, 0x59, 0x3);
+	ret = regmap_set_bits(regmap, TFA9890_PLL_REG, 0x3);
 	if (ret)
 		return ret;
 
@@ -282,7 +294,7 @@ static int tfa9897_init(struct regmap *regmap)
 		return ret;
 
 	/* Set required TDM configuration */
-	return regmap_write(regmap, 0x14, 0x0);
+	return regmap_write(regmap, TFA989X_TDM_CONFIG_REG4, 0x0);
 }
 
 static const struct tfa989x_rev tfa9897_rev = {

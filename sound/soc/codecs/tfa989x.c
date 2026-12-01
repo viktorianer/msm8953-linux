@@ -7,6 +7,7 @@
  * Copyright (C) 2013 Sony Mobile Communications Inc.
  */
 
+#include <linux/bitfield.h>
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
 #include <linux/module.h>
@@ -40,8 +41,15 @@
 #define TFA989X_I2S_SEL_REG		0x0a
 #define TFA989X_I2S_SEL_REG_SPKR_MSK	GENMASK(10, 9)	/* speaker impedance */
 #define TFA989X_I2S_SEL_REG_DCFG_MSK	GENMASK(14, 11)	/* DCDC compensation */
+#define TFA989X_TDM_CONFIG_REG0		0x10
+#define TFA989X_TDM_CONFIG_REG0_TDMEN		BIT(3)
+#define TFA989X_TDM_CONFIG_REG0_SAMSZ_MSK	GENMASK(14, 10)
 #define TFA989X_TDM_CONFIG_REG2		0x12
+#define TFA989X_TDM_CONFIG_REG2_SINK_EN_MSK	GENMASK(9, 8)
 #define TFA989X_TDM_CONFIG_REG2_SOURCE_EN_MSK	GENMASK(12, 10)
+#define TFA989X_TDM_CONFIG_REG3		0x13
+#define TFA989X_TDM_CONFIG_REG3_SINK1_SL_MSK	GENMASK(10, 7)
+#define TFA989X_TDM_CONFIG_REG3_SINK2_SL_MSK	GENMASK(14, 11)
 #define TFA989X_TDM_CONFIG_REG4		0x14
 #define TFA989X_HIDE_UNHIDE_KEY	0x40
 #define TFA989X_PWM_CONTROL		0x41
@@ -56,6 +64,8 @@
 #define TFA9895_REVISION		0x12
 #define TFA9896_REVISION		0x96
 #define TFA9897_REVISION		0x97
+
+#define TFA9896_TDM_SAMPLE_BITS		16
 
 struct tfa989x_rev {
 	unsigned int rev;
@@ -273,8 +283,35 @@ static int tfa9896_init(struct regmap *regmap)
 	if (ret)
 		return ret;
 
-	ret = regmap_clear_bits(regmap, TFA989X_TDM_CONFIG_REG2,
-				TFA989X_TDM_CONFIG_REG2_SOURCE_EN_MSK);
+	ret = regmap_clear_bits(regmap, TFA989X_TDM_CONFIG_REG0,
+				TFA989X_TDM_CONFIG_REG0_TDMEN);
+	if (ret)
+		return ret;
+
+	ret = regmap_update_bits(regmap, TFA989X_TDM_CONFIG_REG0,
+				 TFA989X_TDM_CONFIG_REG0_SAMSZ_MSK,
+				 FIELD_PREP(TFA989X_TDM_CONFIG_REG0_SAMSZ_MSK,
+					    TFA9896_TDM_SAMPLE_BITS - 1));
+	if (ret)
+		return ret;
+
+	ret = regmap_update_bits(regmap, TFA989X_TDM_CONFIG_REG3,
+				 TFA989X_TDM_CONFIG_REG3_SINK1_SL_MSK |
+				 TFA989X_TDM_CONFIG_REG3_SINK2_SL_MSK,
+				 FIELD_PREP(TFA989X_TDM_CONFIG_REG3_SINK1_SL_MSK, 0) |
+				 FIELD_PREP(TFA989X_TDM_CONFIG_REG3_SINK2_SL_MSK, 1));
+	if (ret)
+		return ret;
+
+	ret = regmap_update_bits(regmap, TFA989X_TDM_CONFIG_REG2,
+				 TFA989X_TDM_CONFIG_REG2_SINK_EN_MSK |
+				 TFA989X_TDM_CONFIG_REG2_SOURCE_EN_MSK,
+				 TFA989X_TDM_CONFIG_REG2_SINK_EN_MSK);
+	if (ret)
+		return ret;
+
+	ret = regmap_set_bits(regmap, TFA989X_TDM_CONFIG_REG0,
+			      TFA989X_TDM_CONFIG_REG0_TDMEN);
 	if (ret)
 		return ret;
 

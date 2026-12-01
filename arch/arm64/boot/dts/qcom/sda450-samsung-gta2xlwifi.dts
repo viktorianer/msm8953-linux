@@ -611,14 +611,14 @@
 		pins = "gpio135", "gpio136", "gpio137", "gpio138";
 		function = "sec_mi2s";
 		drive-strength = <16>;
-		bias-disable;
+		bias-pull-down;
 	};
 
 	quat_mi2s_sleep: quat-mi2s-sleep-state {
 		pins = "gpio135", "gpio136", "gpio137", "gpio138";
 		function = "sec_mi2s";
 		drive-strength = <2>;
-		bias-disable;
+		bias-pull-down;
 	};
 
 	tsp_int_default: tsp-int-default-state {

@@ -55,6 +55,12 @@
 #define ASM_MEDIA_FMT_APE			0x00012f32
 #define ASM_DATA_CMD_REMOVE_INITIAL_SILENCE	0x00010D67
 #define ASM_DATA_CMD_REMOVE_TRAILING_SILENCE	0x00010D68
+#define ASM_STREAM_CMD_SET_PP_PARAMS_V2		0x00010DA1
+#define ASM_STREAM_POSTPROC_TOPO_ID_DEFAULT	0x00010BE4
+#define ASM_MODULE_ID_VOL_CTRL			0x00010BFE
+#define ASM_PARAM_ID_VOL_CTRL_MASTER_GAIN	0x00010BFF
+#define ASM_PARAM_ID_SOFT_VOL_STEPPING_PARAMETERS	0x00010C29
+#define ASM_VOL_CTRL_UNITY_GAIN			0x2000
 
 
 #define ASM_LEGACY_STREAM_SESSION	0
@@ -233,6 +239,31 @@ struct asm_stream_cmd_open_write_v3 {
 	uint32_t dec_fmt_id;
 } __packed;
 
+struct asm_stream_cmd_set_pp_params_v2 {
+	u32 data_payload_addr_lsw;
+	u32 data_payload_addr_msw;
+	u32 mem_map_handle;
+	u32 data_payload_size;
+} __packed;
+
+struct asm_stream_param_data_v2 {
+	u32 module_id;
+	u32 param_id;
+	u16 param_size;
+	u16 reserved;
+} __packed;
+
+struct asm_volume_ctrl_master_gain {
+	u16 master_gain;
+	u16 reserved;
+} __packed;
+
+struct asm_soft_step_volume_params {
+	u32 period;
+	u32 step;
+	u32 ramping_curve;
+} __packed;
+
 struct asm_session_cmd_run_v2 {
 	u32 flags;
 	u32 time_lsw;
@@ -259,6 +290,7 @@ struct q6asm {
 	wait_queue_head_t mem_wait;
 	spinlock_t slock;
 	struct audio_client *session[MAX_SESSIONS + 1];
+	u16 playback_gain;
 };
 
 struct audio_client {
@@ -642,6 +674,7 @@ static int32_t q6asm_stream_callback(struct apr_device *adev,
 		case ASM_DATA_CMD_MEDIA_FMT_UPDATE_V2:
 		case ASM_DATA_CMD_REMOVE_INITIAL_SILENCE:
 		case ASM_DATA_CMD_REMOVE_TRAILING_SILENCE:
+		case ASM_STREAM_CMD_SET_PP_PARAMS_V2:
 			if (result->status != 0) {
 				dev_err(ac->dev,
 					"cmd = 0x%x returned error = 0x%x\n",
@@ -910,6 +943,52 @@ err:
 	return rc;
 }
 
+static int q6asm_stream_set_vol_param(struct audio_client *ac,
+				      u32 stream_id, u32 param_id,
+				      const void *data, u16 size)
+{
+	struct asm_stream_cmd_set_pp_params_v2 *params;
+	struct asm_stream_param_data_v2 *param;
+	struct apr_pkt *pkt;
+	int pkt_size = APR_HDR_SIZE + sizeof(*params) + sizeof(*param) + size;
+
+	void *p __free(kfree) = kzalloc(pkt_size, GFP_KERNEL);
+	if (!p)
+		return -ENOMEM;
+
+	pkt = p;
+	params = p + APR_HDR_SIZE;
+	param = p + APR_HDR_SIZE + sizeof(*params);
+
+	q6asm_add_hdr(ac, &pkt->hdr, pkt_size, true, stream_id);
+	pkt->hdr.opcode = ASM_STREAM_CMD_SET_PP_PARAMS_V2;
+	params->data_payload_size = sizeof(*param) + size;
+	param->module_id = ASM_MODULE_ID_VOL_CTRL;
+	param->param_id = param_id;
+	param->param_size = size;
+	memcpy(p + APR_HDR_SIZE + sizeof(*params) + sizeof(*param), data, size);
+
+	return q6asm_ac_send_cmd_sync(ac, pkt);
+}
+
+static int q6asm_stream_set_gain(struct audio_client *ac, u32 stream_id,
+				 u16 gain)
+{
+	struct asm_soft_step_volume_params step = { };
+	struct asm_volume_ctrl_master_gain vol = { .master_gain = gain };
+	int rc;
+
+	rc = q6asm_stream_set_vol_param(ac, stream_id,
+					ASM_PARAM_ID_SOFT_VOL_STEPPING_PARAMETERS,
+					&step, sizeof(step));
+	if (rc < 0)
+		return rc;
+
+	return q6asm_stream_set_vol_param(ac, stream_id,
+					  ASM_PARAM_ID_VOL_CTRL_MASTER_GAIN,
+					  &vol, sizeof(vol));
+}
+
 /**
  * q6asm_open_write() - Open audio client for writing
  * @ac: audio client pointer
@@ -946,7 +1025,10 @@ int q6asm_open_write(struct audio_client *ac, uint32_t stream_id,
 	/* source endpoint : matrix */
 	open->sink_endpointype = ASM_END_POINT_DEVICE_MATRIX;
 	open->bits_per_sample = bits_per_sample;
-	open->postprocopo_id = ASM_NULL_POPP_TOPOLOGY;
+	if (ac->q6asm->playback_gain)
+		open->postprocopo_id = ASM_STREAM_POSTPROC_TOPO_ID_DEFAULT;
+	else
+		open->postprocopo_id = ASM_NULL_POPP_TOPOLOGY;
 
 	switch (format) {
 	case SND_AUDIOCODEC_MP3:
@@ -991,6 +1073,17 @@ int q6asm_open_write(struct audio_client *ac, uint32_t stream_id,
 	rc = q6asm_ac_send_cmd_sync(ac, pkt);
 	if (rc < 0)
 		goto err;
+
+	if (ac->q6asm->playback_gain) {
+		rc = q6asm_stream_set_gain(ac, stream_id,
+					   ac->q6asm->playback_gain);
+		if (rc < 0) {
+			dev_err(ac->dev, "playback gain 0x%04x not set: %d\n",
+				ac->q6asm->playback_gain, rc);
+			q6asm_cmd(ac, stream_id, CMD_CLOSE);
+			goto err;
+		}
+	}
 
 	ac->io_mode |= ASM_TUN_WRITE_IO_MODE;
 
@@ -1649,10 +1742,21 @@ static int q6asm_probe(struct apr_device *adev)
 {
 	struct device *dev = &adev->dev;
 	struct q6asm *q6asm;
+	u32 gain;
 
 	q6asm = devm_kzalloc(dev, sizeof(*q6asm), GFP_KERNEL);
 	if (!q6asm)
 		return -ENOMEM;
+
+	if (!of_property_read_u32(dev->of_node, "qcom,playback-master-gain",
+				  &gain)) {
+		if (!gain || gain > ASM_VOL_CTRL_UNITY_GAIN)
+			return dev_err_probe(dev, -EINVAL,
+					     "invalid playback gain 0x%x\n", gain);
+		q6asm->playback_gain = gain;
+		dev_info(dev, "playback master gain 0x%04x of 0x%04x on every stream\n",
+			 gain, ASM_VOL_CTRL_UNITY_GAIN);
+	}
 
 	q6core_get_svc_api_info(adev->svc_id, &q6asm->ainfo);
 

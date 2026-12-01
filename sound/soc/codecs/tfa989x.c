@@ -95,7 +95,10 @@ static bool tfa989x_readable_reg(struct device *dev, unsigned int reg)
 
 static bool tfa989x_volatile_reg(struct device *dev, unsigned int reg)
 {
-	return reg < TFA989X_REVISIONNUMBER;
+	return reg < TFA989X_REVISIONNUMBER ||
+	       reg == TFA989X_I2SREG ||
+	       reg == TFA989X_AUDIO_CTR ||
+	       (reg >= TFA989X_TDM_CONFIG_REG0 && reg <= TFA989X_TDM_CONFIG_REG4);
 }
 
 static const struct regmap_config tfa989x_regmap = {

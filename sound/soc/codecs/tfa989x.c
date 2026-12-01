@@ -40,6 +40,8 @@
 #define TFA989X_I2S_SEL_REG		0x0a
 #define TFA989X_I2S_SEL_REG_SPKR_MSK	GENMASK(10, 9)	/* speaker impedance */
 #define TFA989X_I2S_SEL_REG_DCFG_MSK	GENMASK(14, 11)	/* DCDC compensation */
+#define TFA989X_TDM_CONFIG_REG2		0x12
+#define TFA989X_TDM_CONFIG_REG2_SOURCE_EN_MSK	GENMASK(12, 10)
 #define TFA989X_TDM_CONFIG_REG4		0x14
 #define TFA989X_HIDE_UNHIDE_KEY	0x40
 #define TFA989X_PWM_CONTROL		0x41
@@ -268,6 +270,11 @@ static int tfa9896_init(struct regmap *regmap)
 
 	ret = regmap_multi_reg_write(regmap, tfa9896_reg_init,
 				     ARRAY_SIZE(tfa9896_reg_init));
+	if (ret)
+		return ret;
+
+	ret = regmap_clear_bits(regmap, TFA989X_TDM_CONFIG_REG2,
+				TFA989X_TDM_CONFIG_REG2_SOURCE_EN_MSK);
 	if (ret)
 		return ret;
 

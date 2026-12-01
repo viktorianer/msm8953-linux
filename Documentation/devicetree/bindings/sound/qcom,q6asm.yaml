@@ -24,6 +24,15 @@ properties:
     unevaluatedProperties: false
     description: Qualcomm DSP audio ports
 
+  qcom,playback-master-gain:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    minimum: 1
+    maximum: 8192
+    description:
+      Linear gain in Q13 format, where 8192 is 0 dB, that the DSP applies to
+      every playback stream. No mixer control can raise it. A board sets it
+      when its speakers have no other limit on the output level.
+
 required:
   - compatible
   - dais

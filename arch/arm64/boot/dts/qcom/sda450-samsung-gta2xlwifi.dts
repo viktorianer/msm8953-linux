@@ -400,6 +400,11 @@
 	qcom,playback-master-gain = <0x080a>;
 };
 
+&q6asmdai {
+	/delete-node/ dai@2;
+	/delete-node/ dai@3;
+};
+
 &rpm_requests {
 	regulators {
 		compatible = "qcom,rpm-pm8953-regulators";
@@ -523,6 +528,8 @@
 	status = "okay";
 
 	/delete-property/ audio-routing;
+	/delete-node/ mm3-dai-link;
+	/delete-node/ mm4-dai-link;
 	/delete-node/ primary-mi2s-dai-link;
 	/delete-node/ tertiary-mi2s-dai-link;
 	/delete-node/ voicemmode1-dai-link;

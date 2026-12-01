@@ -396,6 +396,10 @@
 	};
 };
 
+&q6asm {
+	qcom,playback-master-gain = <0x080a>;
+};
+
 &rpm_requests {
 	regulators {
 		compatible = "qcom,rpm-pm8953-regulators";

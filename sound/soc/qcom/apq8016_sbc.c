@@ -34,6 +34,7 @@ struct apq8016_sbc_data {
 };
 
 #define MIC_CTRL_TER_WS_SLAVE_SEL	BIT(21)
+#define MIC_CTRL_QUA_EXT_PA_BIT25	BIT(25)
 #define MIC_CTRL_QUA_WS_SLAVE_SEL_10	BIT(17)
 #define MIC_CTRL_TLMM_SCLK_EN		BIT(1)
 #define	SPKR_CTL_PRI_WS_SLAVE_SEL_11	(BIT(17) | BIT(16))
@@ -46,6 +47,10 @@ struct apq8016_sbc_data {
 #define SPKR_CTL_TLMM_WS_EN_SEL_SEC	BIT(18)
 #define DEFAULT_MCLK_RATE		9600000
 #define MI2S_BCLK_RATE			1536000
+
+static bool quat_mic_ctrl_bit25;
+module_param(quat_mic_ctrl_bit25, bool, 0644);
+MODULE_PARM_DESC(quat_mic_ctrl_bit25, "Set bit 25 of the mic I/O mux at quaternary MI2S start");
 
 static struct snd_soc_jack_pin apq8016_sbc_jack_pins[] = {
 	{
@@ -239,6 +244,13 @@ static int msm8916_qdsp6_startup(struct snd_pcm_substream *substream)
 	if (++data->mi2s_clk_count[mi2s] > 1)
 		return 0;
 
+	if (mi2s == MI2S_QUATERNARY) {
+		if (READ_ONCE(quat_mic_ctrl_bit25))
+			writel(readl(data->mic_iomux) | MIC_CTRL_QUA_EXT_PA_BIT25,
+			       data->mic_iomux);
+		dev_info(card->dev, "quaternary MI2S mux: mic 0x%08x, spkr 0x%08x\n",
+			 readl(data->mic_iomux), readl(data->spkr_iomux));
+	}
 
 	/* HACK For making external codecs work
 	 *

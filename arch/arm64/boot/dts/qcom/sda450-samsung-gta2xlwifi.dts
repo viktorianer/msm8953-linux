@@ -285,6 +285,38 @@
 	status = "okay";
 };
 
+&i2c_6 {
+	status = "okay";
+
+	speaker_codec_1: audio-codec@34 {
+		compatible = "nxp,tfa9896";
+		reg = <0x34>;
+		sound-name-prefix = "Speaker 1";
+		#sound-dai-cells = <0>;
+	};
+
+	speaker_codec_2: audio-codec@35 {
+		compatible = "nxp,tfa9896";
+		reg = <0x35>;
+		sound-name-prefix = "Speaker 2";
+		#sound-dai-cells = <0>;
+	};
+
+	speaker_codec_3: audio-codec@36 {
+		compatible = "nxp,tfa9896";
+		reg = <0x36>;
+		sound-name-prefix = "Speaker 3";
+		#sound-dai-cells = <0>;
+	};
+
+	speaker_codec_4: audio-codec@37 {
+		compatible = "nxp,tfa9896";
+		reg = <0x37>;
+		sound-name-prefix = "Speaker 4";
+		#sound-dai-cells = <0>;
+	};
+};
+
 &i2c_gpio_2 {
 	expander: gpio@20 {
 		compatible = "nxp,pcal6416";
@@ -301,6 +333,8 @@
 };
 
 &lpass {
+	firmware-name = "qcom/msm8953/samsung/gta2xlwifi/adsp.mdt";
+
 	status = "okay";
 };
 
@@ -353,6 +387,13 @@
 	linux,code = <KEY_VOLUMEDOWN>;
 
 	status = "okay";
+};
+
+&q6afedai {
+	dai@22 {
+		reg = <QUATERNARY_MI2S_RX>;
+		qcom,sd-lines = <0>;
+	};
 };
 
 &rpm_requests {
@@ -468,6 +509,38 @@
 	status = "okay";
 };
 
+&sound_card {
+	model = "samsung-gta2xl";
+
+	pinctrl-0 = <&quat_mi2s_default>;
+	pinctrl-1 = <&quat_mi2s_sleep>;
+	pinctrl-names = "default", "sleep";
+
+	status = "okay";
+
+	/delete-property/ audio-routing;
+	/delete-node/ primary-mi2s-dai-link;
+	/delete-node/ tertiary-mi2s-dai-link;
+	/delete-node/ voicemmode1-dai-link;
+
+	quaternary-mi2s-dai-link {
+		link-name = "Quaternary MI2S";
+
+		codec {
+			sound-dai = <&speaker_codec_1>, <&speaker_codec_2>,
+				    <&speaker_codec_3>, <&speaker_codec_4>;
+		};
+
+		cpu {
+			sound-dai = <&q6afedai QUATERNARY_MI2S_RX>;
+		};
+
+		platform {
+			sound-dai = <&q6routing>;
+		};
+	};
+};
+
 &tlmm {
 	expander_reset_deasserted: expander-reset-state {
 		pins = "gpio33";
@@ -516,6 +589,20 @@
 		pins = "gpio35";
 		function = "gpio";
 		drive-strength = <8>;
+		bias-disable;
+	};
+
+	quat_mi2s_default: quat-mi2s-default-state {
+		pins = "gpio135", "gpio136", "gpio137", "gpio138";
+		function = "sec_mi2s";
+		drive-strength = <16>;
+		bias-disable;
+	};
+
+	quat_mi2s_sleep: quat-mi2s-sleep-state {
+		pins = "gpio135", "gpio136", "gpio137", "gpio138";
+		function = "sec_mi2s";
+		drive-strength = <2>;
 		bias-disable;
 	};
 

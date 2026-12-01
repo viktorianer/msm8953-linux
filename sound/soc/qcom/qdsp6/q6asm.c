@@ -989,6 +989,12 @@ static int q6asm_stream_set_gain(struct audio_client *ac, u32 stream_id,
 					  &vol, sizeof(vol));
 }
 
+bool q6asm_playback_gain_capped(struct audio_client *ac)
+{
+	return ac->q6asm->playback_gain;
+}
+EXPORT_SYMBOL_GPL(q6asm_playback_gain_capped);
+
 /**
  * q6asm_open_write() - Open audio client for writing
  * @ac: audio client pointer

@@ -401,10 +401,13 @@ static int q6asm_dai_open(struct snd_soc_component *component,
 	/* DSP expects stream id from 1 */
 	prtd->stream_id = 1;
 
-	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
 		runtime->hw = q6asm_dai_hardware_playback;
-	else if (substream->stream == SNDRV_PCM_STREAM_CAPTURE)
+		if (q6asm_playback_gain_capped(prtd->audio_client))
+			runtime->hw.channels_max = 2;
+	} else if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
 		runtime->hw = q6asm_dai_hardware_capture;
+	}
 
 	/* Ensure that buffer size is a multiple of period size */
 	ret = snd_pcm_hw_constraint_integer(runtime,

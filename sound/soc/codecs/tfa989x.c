@@ -28,6 +28,7 @@
 #define TFA989X_I2SREG_I2SSR_MSK	GENMASK(15, 12)
 #define TFA989X_BAT_PROT		0x05
 #define TFA989X_AUDIO_CTR		0x06
+#define TFA989X_AUDIO_CTR_ATTEN_MSK	GENMASK(4, 1)
 #define TFA989X_DCDCBOOST		0x07
 #define TFA989X_SPKR_CALIBRATION	0x08
 #define TFA989X_SYS_CTRL		0x09
@@ -42,11 +43,16 @@
 #define TFA989X_I2S_SEL_REG_SPKR_MSK	GENMASK(10, 9)	/* speaker impedance */
 #define TFA989X_I2S_SEL_REG_DCFG_MSK	GENMASK(14, 11)	/* DCDC compensation */
 #define TFA989X_TDM_CONFIG_REG0		0x10
+#define TFA989X_TDM_CONFIG_REG0_PRF_MSK		GENMASK(2, 1)
 #define TFA989X_TDM_CONFIG_REG0_TDMEN		BIT(3)
+#define TFA989X_TDM_CONFIG_REG0_CKINV		BIT(4)
 #define TFA989X_TDM_CONFIG_REG0_SAMSZ_MSK	GENMASK(14, 10)
+#define TFA989X_TDM_CONFIG_REG1		0x11
+#define TFA989X_TDM_CONFIG_REG1_DDEL		BIT(14)
 #define TFA989X_TDM_CONFIG_REG2		0x12
 #define TFA989X_TDM_CONFIG_REG2_SINK_EN_MSK	GENMASK(9, 8)
 #define TFA989X_TDM_CONFIG_REG2_SOURCE_EN_MSK	GENMASK(12, 10)
+#define TFA989X_TDM_CONFIG_REG2_SINK_IO_MSK	GENMASK(15, 14)
 #define TFA989X_TDM_CONFIG_REG3		0x13
 #define TFA989X_TDM_CONFIG_REG3_SINK1_SL_MSK	GENMASK(10, 7)
 #define TFA989X_TDM_CONFIG_REG3_SINK2_SL_MSK	GENMASK(14, 11)
@@ -74,9 +80,57 @@ struct tfa989x_rev {
 
 struct tfa989x {
 	const struct tfa989x_rev *rev;
+	struct regmap *regmap;
 	struct regulator *vddd_supply;
 	struct gpio_desc *rcv_gpiod;
 };
+
+static unsigned int tfa9896_sink_io;
+static unsigned int tfa9896_prf;
+static unsigned int tfa9896_ckinv;
+static unsigned int tfa9896_ddel = 1;
+static unsigned int tfa9896_atten = 5;
+
+static int tfa9896_param_set_bit(const char *val, const struct kernel_param *kp)
+{
+	return param_set_uint_minmax(val, kp, 0, 1);
+}
+
+static int tfa9896_param_set_prf(const char *val, const struct kernel_param *kp)
+{
+	return param_set_uint_minmax(val, kp, 0, 3);
+}
+
+static int tfa9896_param_set_atten(const char *val, const struct kernel_param *kp)
+{
+	return param_set_uint_minmax(val, kp, 0, 15);
+}
+
+static const struct kernel_param_ops tfa9896_bit_ops = {
+	.set = tfa9896_param_set_bit,
+	.get = param_get_uint,
+};
+
+static const struct kernel_param_ops tfa9896_prf_ops = {
+	.set = tfa9896_param_set_prf,
+	.get = param_get_uint,
+};
+
+static const struct kernel_param_ops tfa9896_atten_ops = {
+	.set = tfa9896_param_set_atten,
+	.get = param_get_uint,
+};
+
+module_param_cb(tdm_sink_io, &tfa9896_bit_ops, &tfa9896_sink_io, 0644);
+MODULE_PARM_DESC(tdm_sink_io, "TFA9896 data pin read by TDM sinks 1 and 2 (0-1)");
+module_param_cb(tdm_prf, &tfa9896_prf_ops, &tfa9896_prf, 0644);
+MODULE_PARM_DESC(tdm_prf, "TFA9896 TDM use case (0-3)");
+module_param_cb(tdm_ckinv, &tfa9896_bit_ops, &tfa9896_ckinv, 0644);
+MODULE_PARM_DESC(tdm_ckinv, "TFA9896 TDM clock inversion (0-1)");
+module_param_cb(tdm_ddel, &tfa9896_bit_ops, &tfa9896_ddel, 0644);
+MODULE_PARM_DESC(tdm_ddel, "TFA9896 TDM data delay (0-1)");
+module_param_cb(atten, &tfa9896_atten_ops, &tfa9896_atten, 0644);
+MODULE_PARM_DESC(atten, "TFA9896 gain attenuation code (0-15)");
 
 static bool tfa989x_writeable_reg(struct device *dev, unsigned int reg)
 {
@@ -113,9 +167,71 @@ static const char * const chsa_text[] = { "Left", "Right", /* "DSP" */ };
 static SOC_ENUM_SINGLE_DECL(chsa_enum, TFA989X_I2SREG, TFA989X_I2SREG_CHSA, chsa_text);
 static const struct snd_kcontrol_new chsa_mux = SOC_DAPM_ENUM("Amp Input", chsa_enum);
 
+static int tfa9896_apply_params(struct regmap *regmap)
+{
+	unsigned int sink_io = READ_ONCE(tfa9896_sink_io);
+	unsigned int prf = READ_ONCE(tfa9896_prf);
+	unsigned int ckinv = READ_ONCE(tfa9896_ckinv);
+	unsigned int ddel = READ_ONCE(tfa9896_ddel);
+	unsigned int atten = READ_ONCE(tfa9896_atten);
+	int ret;
+
+	ret = regmap_clear_bits(regmap, TFA989X_TDM_CONFIG_REG0,
+				TFA989X_TDM_CONFIG_REG0_TDMEN);
+	if (ret)
+		return ret;
+
+	ret = regmap_update_bits(regmap, TFA989X_TDM_CONFIG_REG0,
+				 TFA989X_TDM_CONFIG_REG0_PRF_MSK |
+				 TFA989X_TDM_CONFIG_REG0_CKINV,
+				 FIELD_PREP(TFA989X_TDM_CONFIG_REG0_PRF_MSK, prf) |
+				 FIELD_PREP(TFA989X_TDM_CONFIG_REG0_CKINV, ckinv));
+	if (ret)
+		return ret;
+
+	ret = regmap_update_bits(regmap, TFA989X_TDM_CONFIG_REG1,
+				 TFA989X_TDM_CONFIG_REG1_DDEL,
+				 FIELD_PREP(TFA989X_TDM_CONFIG_REG1_DDEL, ddel));
+	if (ret)
+		return ret;
+
+	ret = regmap_update_bits(regmap, TFA989X_TDM_CONFIG_REG2,
+				 TFA989X_TDM_CONFIG_REG2_SINK_IO_MSK,
+				 sink_io ? TFA989X_TDM_CONFIG_REG2_SINK_IO_MSK : 0);
+	if (ret)
+		return ret;
+
+	ret = regmap_set_bits(regmap, TFA989X_TDM_CONFIG_REG0,
+			      TFA989X_TDM_CONFIG_REG0_TDMEN);
+	if (ret)
+		return ret;
+
+	return regmap_update_bits(regmap, TFA989X_AUDIO_CTR,
+				  TFA989X_AUDIO_CTR_ATTEN_MSK,
+				  FIELD_PREP(TFA989X_AUDIO_CTR_ATTEN_MSK, atten));
+}
+
+static int tfa989x_power_event(struct snd_soc_dapm_widget *w,
+			       struct snd_kcontrol *kcontrol, int event)
+{
+	struct snd_soc_component *component = snd_soc_dapm_to_component(w->dapm);
+	struct tfa989x *tfa989x = snd_soc_component_get_drvdata(component);
+	int ret;
+
+	if (tfa989x->rev->rev != TFA9896_REVISION)
+		return 0;
+
+	ret = tfa9896_apply_params(tfa989x->regmap);
+	if (ret)
+		dev_err(component->dev, "failed to apply TDM parameters: %d\n", ret);
+
+	return ret;
+}
+
 static const struct snd_soc_dapm_widget tfa989x_dapm_widgets[] = {
 	SND_SOC_DAPM_OUTPUT("OUT"),
-	SND_SOC_DAPM_SUPPLY("POWER", TFA989X_SYS_CTRL, TFA989X_SYS_CTRL_PWDN, 1, NULL, 0),
+	SND_SOC_DAPM_SUPPLY("POWER", TFA989X_SYS_CTRL, TFA989X_SYS_CTRL_PWDN, 1,
+			    tfa989x_power_event, SND_SOC_DAPM_PRE_PMU),
 	SND_SOC_DAPM_OUT_DRV("AMPE", TFA989X_SYS_CTRL, TFA989X_SYS_CTRL_AMPE, 0, NULL, 0),
 
 	SND_SOC_DAPM_MUX("Amp Input", SND_SOC_NOPM, 0, 0, &chsa_mux),
@@ -437,6 +553,7 @@ static int tfa989x_i2c_probe(struct i2c_client *i2c)
 	regmap = devm_regmap_init_i2c(i2c, &tfa989x_regmap);
 	if (IS_ERR(regmap))
 		return PTR_ERR(regmap);
+	tfa989x->regmap = regmap;
 
 	ret = regulator_enable(tfa989x->vddd_supply);
 	if (ret) {

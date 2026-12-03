@@ -11,6 +11,22 @@ maintainers:
 
 allOf:
   - $ref: dai-common.yaml#
+  - if:
+      not:
+        properties:
+          compatible:
+            const: nxp,tfa9897
+    then:
+      properties:
+        rcv-gpios: false
+  - if:
+      not:
+        properties:
+          compatible:
+            const: nxp,tfa9896
+    then:
+      properties:
+        nxp,tdm-input-data2-select: false
 
 properties:
   compatible:
@@ -34,14 +50,12 @@ properties:
   vddd-supply:
     description: regulator phandle for the VDDD power supply.
 
-if:
-  not:
-    properties:
-      compatible:
-        const: nxp,tfa9897
-then:
-  properties:
-    rcv-gpios: false
+  nxp,tdm-input-data2-select:
+    type: boolean
+    description:
+      By default, the TDM sinks read their audio data from data input 1.
+      This option sets the IO selection of both TDM sinks to data input 2,
+      for boards that connect the TDM data line there.
 
 required:
   - compatible

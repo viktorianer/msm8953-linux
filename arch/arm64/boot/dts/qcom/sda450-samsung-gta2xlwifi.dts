@@ -293,6 +293,7 @@
 		reg = <0x34>;
 		sound-name-prefix = "Speaker 1";
 		#sound-dai-cells = <0>;
+		nxp,tdm-input-data2-select;
 	};
 
 	speaker_codec_2: audio-codec@35 {
@@ -300,6 +301,7 @@
 		reg = <0x35>;
 		sound-name-prefix = "Speaker 2";
 		#sound-dai-cells = <0>;
+		nxp,tdm-input-data2-select;
 	};
 
 	speaker_codec_3: audio-codec@36 {
@@ -307,6 +309,7 @@
 		reg = <0x36>;
 		sound-name-prefix = "Speaker 3";
 		#sound-dai-cells = <0>;
+		nxp,tdm-input-data2-select;
 	};
 
 	speaker_codec_4: audio-codec@37 {
@@ -314,6 +317,7 @@
 		reg = <0x37>;
 		sound-name-prefix = "Speaker 4";
 		#sound-dai-cells = <0>;
+		nxp,tdm-input-data2-select;
 	};
 };
 

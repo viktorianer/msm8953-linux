@@ -42,6 +42,7 @@
 #define TFA989X_I2S_SEL_REG_SPKR_MSK	GENMASK(10, 9)	/* speaker impedance */
 #define TFA989X_I2S_SEL_REG_DCFG_MSK	GENMASK(14, 11)	/* DCDC compensation */
 #define TFA989X_TDM_CONFIG_REG0		0x10
+#define TFA989X_TDM_CONFIG_REG0_PRF_MSK		GENMASK(2, 1)
 #define TFA989X_TDM_CONFIG_REG0_TDMEN		BIT(3)
 #define TFA989X_TDM_CONFIG_REG0_SAMSZ_MSK	GENMASK(14, 10)
 #define TFA989X_TDM_CONFIG_REG2		0x12
@@ -66,6 +67,7 @@
 #define TFA9897_REVISION		0x97
 
 #define TFA9896_TDM_SAMPLE_BITS		16
+#define TFA9896_TDM_USE_CASE		2
 
 struct tfa989x_rev {
 	unsigned int rev;
@@ -289,7 +291,10 @@ static int tfa9896_init(struct regmap *regmap)
 		return ret;
 
 	ret = regmap_update_bits(regmap, TFA989X_TDM_CONFIG_REG0,
+				 TFA989X_TDM_CONFIG_REG0_PRF_MSK |
 				 TFA989X_TDM_CONFIG_REG0_SAMSZ_MSK,
+				 FIELD_PREP(TFA989X_TDM_CONFIG_REG0_PRF_MSK,
+					    TFA9896_TDM_USE_CASE) |
 				 FIELD_PREP(TFA989X_TDM_CONFIG_REG0_SAMSZ_MSK,
 					    TFA9896_TDM_SAMPLE_BITS - 1));
 	if (ret)

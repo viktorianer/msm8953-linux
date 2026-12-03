@@ -48,6 +48,7 @@
 #define TFA989X_TDM_CONFIG_REG2		0x12
 #define TFA989X_TDM_CONFIG_REG2_SINK_EN_MSK	GENMASK(9, 8)
 #define TFA989X_TDM_CONFIG_REG2_SOURCE_EN_MSK	GENMASK(12, 10)
+#define TFA989X_TDM_CONFIG_REG2_SINK_IO_MSK	GENMASK(15, 14)
 #define TFA989X_TDM_CONFIG_REG3		0x13
 #define TFA989X_TDM_CONFIG_REG3_SINK1_SL_MSK	GENMASK(10, 7)
 #define TFA989X_TDM_CONFIG_REG3_SINK2_SL_MSK	GENMASK(14, 11)
@@ -278,7 +279,12 @@ static const struct reg_sequence tfa9896_reg_init[] = {
 
 static int tfa9896_init(struct regmap *regmap)
 {
+	struct device *dev = regmap_get_device(regmap);
+	unsigned int sink_io = 0;
 	int ret;
+
+	if (device_property_read_bool(dev, "nxp,tdm-input-data2-select"))
+		sink_io = TFA989X_TDM_CONFIG_REG2_SINK_IO_MSK;
 
 	ret = regmap_multi_reg_write(regmap, tfa9896_reg_init,
 				     ARRAY_SIZE(tfa9896_reg_init));
@@ -309,9 +315,10 @@ static int tfa9896_init(struct regmap *regmap)
 		return ret;
 
 	ret = regmap_update_bits(regmap, TFA989X_TDM_CONFIG_REG2,
+				 TFA989X_TDM_CONFIG_REG2_SINK_IO_MSK |
 				 TFA989X_TDM_CONFIG_REG2_SINK_EN_MSK |
 				 TFA989X_TDM_CONFIG_REG2_SOURCE_EN_MSK,
-				 TFA989X_TDM_CONFIG_REG2_SINK_EN_MSK);
+				 sink_io | TFA989X_TDM_CONFIG_REG2_SINK_EN_MSK);
 	if (ret)
 		return ret;
 
